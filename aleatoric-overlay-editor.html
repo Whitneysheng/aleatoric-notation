@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aleatoric Overlay Editor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --ink: #202124;
+      --muted: #666d75;
+      --line: #d8dde3;
+      --accent: #287d70;
+      --accent-ink: #ffffff;
+      --warn: #9a3f2c;
+      --focus: #d69b2d;
+      --shadow: 0 10px 28px rgba(21, 27, 34, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--bg);
+      font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button,
+    .file-button {
+      min-height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+
+    button:hover,
+    .file-button:hover {
+      border-color: #9aa4ad;
+      background: #fbfcfd;
+    }
+
+    button:focus-visible,
+    .file-button:focus-within,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    button.primary,
+    .file-button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    button.active {
+      border-color: var(--accent);
+      background: #e6f2ef;
+      color: #174d45;
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0;
+      min-width: max-content;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .page-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-nav select {
+      width: min(220px, 34vw);
+    }
+
+    .main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 258px minmax(0, 1fr) 238px;
+    }
+
+    .panel {
+      min-height: 0;
+      overflow: auto;
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      padding: 14px;
+    }
+
+    .panel.right {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    .section {
+      padding: 0 0 16px;
+      margin: 0 0 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section:last-child {
+      border-bottom: 0;
+    }
+
+    .section-title {
+      margin: 0 0 9px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .control {
+      display: grid;
+      gap: 5px;
+      margin: 0 0 10px;
+    }
+
+    .control span,
+    .inline-label span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .inline-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .range-with-number {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 68px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .range-with-number input[type="number"] {
+      text-align: right;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 5px 8px;
+    }
+
+    input[type="color"] {
+      width: 42px;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      padding: 2px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    textarea {
+      min-height: 64px;
+      resize: vertical;
+    }
+
+    .workspace {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 24px;
+      background:
+        linear-gradient(90deg, rgba(32, 33, 36, 0.045) 1px, transparent 1px),
+        linear-gradient(rgba(32, 33, 36, 0.045) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .canvas-shell {
+      width: min(100%, 1040px);
+      margin: 0 auto;
+      background: #fff;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    svg#stage {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 560px;
+      background: #fff;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #overlay [data-id] {
+      cursor: move;
+    }
+
+    .stage-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      text-align: center;
+      pointer-events: none;
+      color: var(--muted);
+    }
+
+    .stage-empty strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .layer-list {
+      display: grid;
+      gap: 6px;
+    }
+
+    .layer-item {
+      min-width: 0;
+      width: 100%;
+      justify-content: space-between;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    .layer-item.active {
+      border-color: var(--accent);
+      background: #e6f2ef;
+      color: #174d45;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 34px;
+      padding: 6px 14px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .kbd {
+      border: 1px solid var(--line);
+      border-bottom-color: #b9c0c8;
+      border-radius: 4px;
+      padding: 1px 5px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 11px;
+    }
+
+    #printRoot {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+
+      .panel,
+      .panel.right {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel {
+        max-height: 340px;
+      }
+
+      .workspace {
+        padding: 14px;
+      }
+    }
+
+    @media print {
+      @page {
+        margin: 0;
+      }
+
+      body {
+        background: #fff;
+      }
+
+      body.printing .app {
+        display: none !important;
+      }
+
+      body.printing #printRoot {
+        display: block;
+      }
+
+      body.printing .print-page {
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        break-after: page;
+        page-break-after: always;
+        overflow: hidden;
+      }
+
+      body.printing .print-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      body.printing .print-page svg {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+
+      .topbar,
+      .panel,
+      .statusbar,
+      .stage-empty {
+        display: none !important;
+      }
+
+      .app,
+      .main,
+      .workspace,
+      .canvas-shell {
+        display: block;
+        width: 100%;
+        min-height: 0;
+        padding: 0;
+        margin: 0;
+        overflow: visible;
+        box-shadow: none;
+      }
+
+      svg#stage {
+        width: 100vw;
+        min-height: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">Aleatoric Overlay Editor</div>
+      <div class="top-actions">
+        <label class="file-button primary" title="Open one or more pages exported from Dorico as SVG">
+          Open SVGs
+          <input id="svgInput" type="file" accept=".svg,image/svg+xml" multiple>
+        </label>
+        <button id="demoBtn" type="button" title="Load a small demo page">Demo</button>
+        <div class="page-nav" aria-label="Page navigation">
+          <button id="prevPageBtn" type="button" title="Previous page">Prev</button>
+          <select id="pageSelect" aria-label="Current page"></select>
+          <button id="nextPageBtn" type="button" title="Next page">Next</button>
+        </div>
+        <label class="file-button" title="Load saved overlay JSON">
+          Load Overlay
+          <input id="overlayInput" type="file" accept=".json,application/json">
+        </label>
+        <button id="saveOverlayBtn" type="button" title="Save overlay JSON">Save Overlay</button>
+        <button id="exportSvgBtn" type="button" title="Export current SVG page with overlay">Export Page</button>
+        <button id="exportAllBtn" type="button" title="Export all loaded SVG pages with overlays">Export All</button>
+        <button id="printPdfBtn" type="button" title="Print all loaded pages to one PDF">PDF</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="panel">
+        <section class="section">
+          <h2 class="section-title">Tools</h2>
+          <div class="tool-grid" role="toolbar" aria-label="Drawing tools">
+            <button id="toolSelect" type="button" class="active" data-tool="select" title="Select and move objects">Select</button>
+            <button type="button" data-tool="box" title="Draw an aleatoric box">Box</button>
+            <button type="button" data-tool="line" title="Draw a straight continuation line">Line</button>
+            <button type="button" data-tool="wavy" title="Draw a wavy continuation line">Wavy</button>
+            <button type="button" data-tool="text" title="Place text">Text</button>
+            <button id="deleteBtn" type="button" title="Delete selected object">Delete</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">Style</h2>
+          <label class="control">
+            <span>Stroke width</span>
+            <div class="range-with-number">
+              <input id="strokeWidth" type="range" min="0.4" max="8" step="0.1" value="1.4">
+              <input id="strokeWidthValue" type="number" min="0.4" max="8" step="0.1" value="1.4" aria-label="Stroke width value">
+            </div>
+          </label>
+          <label class="control">
+            <span>Arrowhead size</span>
+            <div class="range-with-number">
+              <input id="arrowSize" type="range" min="4" max="48" step="0.5" value="9">
+              <input id="arrowSizeValue" type="number" min="4" max="48" step="0.5" value="9" aria-label="Arrowhead size value">
+            </div>
+          </label>
+          <div class="inline-row">
+            <label class="inline-label">
+              <span>Color</span>
+              <input id="strokeColor" type="color" value="#111111">
+            </label>
+            <label class="inline-label">
+              <span>Dash</span>
+              <select id="dashStyle">
+                <option value="solid">Solid</option>
+                <option value="dash">Dash</option>
+                <option value="dot">Dot</option>
+              </select>
+            </label>
+          </div>
+          <div class="inline-row">
+            <label class="inline-label">
+              <input id="arrowEnd" type="checkbox" checked>
+              <span>Arrow end</span>
+            </label>
+            <label class="inline-label">
+              <input id="eraseFill" type="checkbox">
+              <span>White fill</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">Text</h2>
+          <label class="control">
+            <span>Content</span>
+            <textarea id="textContent" spellcheck="false">repeat freely</textarea>
+          </label>
+          <label class="control">
+            <span>Size</span>
+            <input id="fontSize" type="range" min="6" max="36" step="1" value="12">
+          </label>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">View</h2>
+          <label class="control">
+            <span>Zoom</span>
+            <input id="zoomRange" type="range" min="55" max="180" step="5" value="100">
+          </label>
+          <div class="inline-row">
+            <button id="undoBtn" type="button" title="Undo">Undo</button>
+            <button id="redoBtn" type="button" title="Redo">Redo</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="workspace" aria-label="Score workspace">
+        <div class="canvas-shell" id="canvasShell">
+          <svg id="stage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100" aria-label="SVG score page">
+            <g id="pageLayer"></g>
+            <g id="overlay"></g>
+            <g id="handles"></g>
+          </svg>
+          <div class="stage-empty" id="emptyState">
+            <div>
+              <strong>Open Dorico SVG pages</strong>
+              Export SVG from Dorico, select one or more page files, draw overlays, then export the revised pages.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel right">
+        <section class="section">
+          <h2 class="section-title">Selected</h2>
+          <div id="selectionFields" class="muted">No object selected.</div>
+        </section>
+        <section class="section">
+          <h2 class="section-title">Objects</h2>
+          <div id="layerList" class="layer-list"></div>
+        </section>
+        <section class="section">
+          <h2 class="section-title">Export</h2>
+          <p class="muted">Dorico exports multi-page SVG layouts as separate page files. Load them together here, then export only changed pages or all pages.</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span id="status">Ready.</span>
+      <span><span class="kbd">Delete</span> removes selected, <span class="kbd">Esc</span> clears selection, <span class="kbd">Cmd/Ctrl+Z</span> undo.</span>
+    </footer>
+  </div>
+  <div id="printRoot" aria-hidden="true"></div>
+
+  <script>
+    const NS = "http://www.w3.org/2000/svg";
+
+    const stage = document.getElementById("stage");
+    const pageLayer = document.getElementById("pageLayer");
+    const overlay = document.getElementById("overlay");
+    const handles = document.getElementById("handles");
+    const emptyState = document.getElementById("emptyState");
+    const statusEl = document.getElementById("status");
+    const layerList = document.getElementById("layerList");
+    const selectionFields = document.getElementById("selectionFields");
+    const canvasShell = document.getElementById("canvasShell");
+    const pageSelect = document.getElementById("pageSelect");
+    const printRoot = document.getElementById("printRoot");
+
+    const controls = {
+      strokeWidth: document.getElementById("strokeWidth"),
+      strokeWidthValue: document.getElementById("strokeWidthValue"),
+      strokeColor: document.getElementById("strokeColor"),
+      dashStyle: document.getElementById("dashStyle"),
+      arrowEnd: document.getElementById("arrowEnd"),
+      arrowSize: document.getElementById("arrowSize"),
+      arrowSizeValue: document.getElementById("arrowSizeValue"),
+      eraseFill: document.getElementById("eraseFill"),
+      textContent: document.getElementById("textContent"),
+      fontSize: document.getElementById("fontSize"),
+      zoomRange: document.getElementById("zoomRange")
+    };
+
+    const state = {
+      tool: "select",
+      pages: [],
+      pageIndex: -1,
+      pageName: "untitled",
+      pageLoaded: false,
+      viewBox: { x: 0, y: 0, width: 850, height: 1100 },
+      objects: [],
+      selectedId: null,
+      defaults: {
+        stroke: "#111111",
+        strokeWidth: 1.4,
+        dash: "solid",
+        arrowEnd: true,
+        arrowSize: 9,
+        eraseFill: false,
+        fontSize: 12,
+        text: "repeat freely"
+      },
+      history: [],
+      historyIndex: -1,
+      gesture: null
+    };
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function makeId() {
+      return `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function currentPage() {
+      return state.pages[state.pageIndex] || null;
+    }
+
+    function saveActivePageState() {
+      const page = currentPage();
+      if (!page) return;
+      page.objects = cloneObjects();
+      page.selectedId = state.selectedId;
+      page.history = JSON.parse(JSON.stringify(state.history));
+      page.historyIndex = state.historyIndex;
+    }
+
+    function cloneObjects() {
+      return JSON.parse(JSON.stringify(state.objects));
+    }
+
+    function commit() {
+      const snapshot = cloneObjects();
+      state.history = state.history.slice(0, state.historyIndex + 1);
+      state.history.push(snapshot);
+      state.historyIndex = state.history.length - 1;
+      saveActivePageState();
+      updateHistoryButtons();
+    }
+
+    function restoreHistory(index) {
+      if (index < 0 || index >= state.history.length) return;
+      state.historyIndex = index;
+      state.objects = JSON.parse(JSON.stringify(state.history[index]));
+      if (state.selectedId && !state.objects.some((object) => object.id === state.selectedId)) {
+        state.selectedId = null;
+      }
+      saveActivePageState();
+      render();
+      updateHistoryButtons();
+    }
+
+    function updateHistoryButtons() {
+      document.getElementById("undoBtn").disabled = state.historyIndex <= 0;
+      document.getElementById("redoBtn").disabled = state.historyIndex >= state.history.length - 1;
+      document.getElementById("prevPageBtn").disabled = state.pageIndex <= 0;
+      document.getElementById("nextPageBtn").disabled = state.pageIndex < 0 || state.pageIndex >= state.pages.length - 1;
+      document.getElementById("exportAllBtn").disabled = state.pages.length === 0;
+      document.getElementById("exportSvgBtn").disabled = state.pages.length === 0;
+      document.getElementById("saveOverlayBtn").disabled = state.pages.length === 0;
+      document.getElementById("printPdfBtn").disabled = state.pages.length === 0;
+    }
+
+    function selectedObject() {
+      return state.objects.find((object) => object.id === state.selectedId) || null;
+    }
+
+    function getPoint(event) {
+      const point = stage.createSVGPoint();
+      point.x = event.clientX;
+      point.y = event.clientY;
+      return point.matrixTransform(stage.getScreenCTM().inverse());
+    }
+
+    function normalizeRect(object) {
+      if (object.w < 0) {
+        object.x += object.w;
+        object.w = Math.abs(object.w);
+      }
+      if (object.h < 0) {
+        object.y += object.h;
+        object.h = Math.abs(object.h);
+      }
+    }
+
+    function dashArray(style, width) {
+      if (style === "dash") return `${width * 5} ${width * 3}`;
+      if (style === "dot") return `${width * 0.8} ${width * 2.4}`;
+      return "";
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function formatNumber(value) {
+      return Number(value).toFixed(1).replace(/\.0$/, "");
+    }
+
+    function effectiveArrowSize(object) {
+      const fallback = Math.max(7, (object.strokeWidth || state.defaults.strokeWidth) * 5);
+      return Number.isFinite(Number(object.arrowSize)) ? Number(object.arrowSize) : fallback;
+    }
+
+    function wavyPath(x1, y1, x2, y2, amplitude, wavelength) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const length = Math.max(1, Math.hypot(dx, dy));
+      const ux = dx / length;
+      const uy = dy / length;
+      const px = -uy;
+      const py = ux;
+      const steps = Math.max(4, Math.round(length / wavelength));
+      let d = `M ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+      for (let i = 1; i <= steps; i += 1) {
+        const midT = (i - 0.5) / steps;
+        const endT = i / steps;
+        const sign = i % 2 === 0 ? -1 : 1;
+        const cx = x1 + dx * midT + px * amplitude * sign;
+        const cy = y1 + dy * midT + py * amplitude * sign;
+        const ex = x1 + dx * endT;
+        const ey = y1 + dy * endT;
+        d += ` Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+      }
+      return d;
+    }
+
+    function linePath(object) {
+      if (object.shape === "wavy") {
+        return wavyPath(object.x1, object.y1, object.x2, object.y2, Math.max(2, object.strokeWidth * 1.8), 14);
+      }
+      return `M ${object.x1.toFixed(2)} ${object.y1.toFixed(2)} L ${object.x2.toFixed(2)} ${object.y2.toFixed(2)}`;
+    }
+
+    function arrowPoints(object) {
+      const size = effectiveArrowSize(object);
+      const dx = object.x2 - object.x1;
+      const dy = object.y2 - object.y1;
+      const angle = Math.atan2(dy, dx);
+      const spread = Math.PI / 7;
+      const p1 = [object.x2, object.y2];
+      const p2 = [
+        object.x2 - Math.cos(angle - spread) * size,
+        object.y2 - Math.sin(angle - spread) * size
+      ];
+      const p3 = [
+        object.x2 - Math.cos(angle + spread) * size,
+        object.y2 - Math.sin(angle + spread) * size
+      ];
+      return `${p1[0].toFixed(2)},${p1[1].toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)} ${p3[0].toFixed(2)},${p3[1].toFixed(2)}`;
+    }
+
+    function objectBounds(object) {
+      if (object.type === "box") {
+        return { x: object.x, y: object.y, width: object.w, height: object.h };
+      }
+      if (object.type === "text") {
+        const width = Math.max(28, (object.text || "").length * object.fontSize * 0.52);
+        return { x: object.x, y: object.y - object.fontSize, width, height: object.fontSize * 1.35 };
+      }
+      const x = Math.min(object.x1, object.x2);
+      const y = Math.min(object.y1, object.y2);
+      return {
+        x,
+        y,
+        width: Math.abs(object.x2 - object.x1),
+        height: Math.abs(object.y2 - object.y1)
+      };
+    }
+
+    function createOverlayElement(object, forExport = false) {
+      const group = document.createElementNS(NS, "g");
+      group.dataset.id = object.id;
+      group.dataset.type = object.type;
+
+      if (object.type === "box") {
+        const rect = document.createElementNS(NS, "rect");
+        rect.setAttribute("x", object.x);
+        rect.setAttribute("y", object.y);
+        rect.setAttribute("width", Math.max(0, object.w));
+        rect.setAttribute("height", Math.max(0, object.h));
+        rect.setAttribute("fill", object.eraseFill ? "#ffffff" : "none");
+        rect.setAttribute("stroke", object.stroke);
+        rect.setAttribute("stroke-width", object.strokeWidth);
+        rect.setAttribute("vector-effect", "non-scaling-stroke");
+        if (object.dash !== "solid") rect.setAttribute("stroke-dasharray", dashArray(object.dash, object.strokeWidth));
+        group.appendChild(rect);
+      }
+
+      if (object.type === "line") {
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", linePath(object));
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", object.stroke);
+        path.setAttribute("stroke-width", object.strokeWidth);
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
+        path.setAttribute("vector-effect", "non-scaling-stroke");
+        if (object.dash !== "solid") path.setAttribute("stroke-dasharray", dashArray(object.dash, object.strokeWidth));
+        group.appendChild(path);
+
+        if (object.arrowEnd) {
+          const arrow = document.createElementNS(NS, "polygon");
+          arrow.setAttribute("points", arrowPoints(object));
+          arrow.setAttribute("fill", object.stroke);
+          group.appendChild(arrow);
+        }
+      }
+
+      if (object.type === "text") {
+        const text = document.createElementNS(NS, "text");
+        text.setAttribute("x", object.x);
+        text.setAttribute("y", object.y);
+        text.setAttribute("fill", object.stroke);
+        text.setAttribute("font-size", object.fontSize);
+        text.setAttribute("font-family", "Bravura Text, Academico, Times New Roman, serif");
+        text.textContent = object.text || "";
+        group.appendChild(text);
+      }
+
+      if (!forExport) {
+        group.addEventListener("pointerdown", (event) => {
+          if (state.tool !== "select") return;
+          event.stopPropagation();
+          selectObject(object.id);
+          const point = getPoint(event);
+          state.gesture = {
+            mode: "move",
+            id: object.id,
+            start: point,
+            original: JSON.parse(JSON.stringify(object))
+          };
+          stage.setPointerCapture(event.pointerId);
+        });
+      }
+
+      return group;
+    }
+
+    function renderHandles(object) {
+      handles.innerHTML = "";
+      if (!object) return;
+
+      if (object.type === "line") {
+        [
+          ["start", object.x1, object.y1],
+          ["end", object.x2, object.y2]
+        ].forEach(([name, x, y]) => {
+          const circle = document.createElementNS(NS, "circle");
+          circle.setAttribute("cx", x);
+          circle.setAttribute("cy", y);
+          circle.setAttribute("r", 5);
+          circle.setAttribute("fill", "#ffffff");
+          circle.setAttribute("stroke", "#287d70");
+          circle.setAttribute("stroke-width", 1.5);
+          circle.dataset.handle = name;
+          circle.dataset.id = object.id;
+          handles.appendChild(circle);
+        });
+        return;
+      }
+
+      const bounds = objectBounds(object);
+      const box = document.createElementNS(NS, "rect");
+      box.setAttribute("x", bounds.x);
+      box.setAttribute("y", bounds.y);
+      box.setAttribute("width", bounds.width);
+      box.setAttribute("height", bounds.height);
+      box.setAttribute("fill", "none");
+      box.setAttribute("stroke", "#287d70");
+      box.setAttribute("stroke-width", 1);
+      box.setAttribute("stroke-dasharray", "4 3");
+      box.setAttribute("vector-effect", "non-scaling-stroke");
+      handles.appendChild(box);
+
+      if (object.type !== "box") return;
+
+      const points = {
+        nw: [bounds.x, bounds.y],
+        n: [bounds.x + bounds.width / 2, bounds.y],
+        ne: [bounds.x + bounds.width, bounds.y],
+        e: [bounds.x + bounds.width, bounds.y + bounds.height / 2],
+        se: [bounds.x + bounds.width, bounds.y + bounds.height],
+        s: [bounds.x + bounds.width / 2, bounds.y + bounds.height],
+        sw: [bounds.x, bounds.y + bounds.height],
+        w: [bounds.x, bounds.y + bounds.height / 2]
+      };
+
+      Object.entries(points).forEach(([name, point]) => {
+        const handle = document.createElementNS(NS, "rect");
+        handle.setAttribute("x", point[0] - 4);
+        handle.setAttribute("y", point[1] - 4);
+        handle.setAttribute("width", 8);
+        handle.setAttribute("height", 8);
+        handle.setAttribute("fill", "#ffffff");
+        handle.setAttribute("stroke", "#287d70");
+        handle.setAttribute("stroke-width", 1.5);
+        handle.dataset.handle = name;
+        handle.dataset.id = object.id;
+        handles.appendChild(handle);
+      });
+    }
+
+    function renderLayers() {
+      layerList.innerHTML = "";
+      if (!state.objects.length) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "No overlay objects.";
+        layerList.appendChild(empty);
+        return;
+      }
+
+      state.objects.slice().reverse().forEach((object, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `layer-item ${object.id === state.selectedId ? "active" : ""}`;
+        const label = object.type === "line" ? `${object.shape === "wavy" ? "Wavy" : "Line"}` : object.type[0].toUpperCase() + object.type.slice(1);
+        button.textContent = `${label} ${state.objects.length - index}`;
+        button.addEventListener("click", () => selectObject(object.id));
+        layerList.appendChild(button);
+      });
+    }
+
+    function renderPageControls() {
+      pageSelect.innerHTML = "";
+      if (!state.pages.length) {
+        const option = document.createElement("option");
+        option.textContent = "No pages loaded";
+        option.value = "-1";
+        pageSelect.appendChild(option);
+        pageSelect.disabled = true;
+        return;
+      }
+
+      state.pages.forEach((page, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = `${index + 1}. ${page.name}`;
+        pageSelect.appendChild(option);
+      });
+      pageSelect.disabled = false;
+      pageSelect.value = String(state.pageIndex);
+    }
+
+    function renderSelectionFields() {
+      const object = selectedObject();
+      if (!object) {
+        selectionFields.className = "muted";
+        selectionFields.textContent = "No object selected.";
+        return;
+      }
+
+      selectionFields.className = "";
+      const bounds = objectBounds(object);
+      selectionFields.innerHTML = "";
+      const rows = [
+        ["X", bounds.x],
+        ["Y", bounds.y],
+        ["W", bounds.width],
+        ["H", bounds.height]
+      ];
+      rows.forEach(([label, value]) => {
+        const row = document.createElement("label");
+        row.className = "control";
+        const span = document.createElement("span");
+        span.textContent = label;
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = "0.1";
+        input.value = Number(value).toFixed(1);
+        input.addEventListener("change", () => updateObjectField(label, Number(input.value)));
+        row.append(span, input);
+        selectionFields.appendChild(row);
+      });
+    }
+
+    function render() {
+      overlay.innerHTML = "";
+      state.objects.forEach((object) => overlay.appendChild(createOverlayElement(object)));
+      renderHandles(selectedObject());
+      renderLayers();
+      renderPageControls();
+      renderSelectionFields();
+      syncControls();
+      emptyState.style.display = state.pageLoaded ? "none" : "grid";
+      updateHistoryButtons();
+    }
+
+    function syncControls() {
+      const object = selectedObject();
+      const source = object || state.defaults;
+      const strokeWidth = Number(source.strokeWidth || state.defaults.strokeWidth);
+      const arrowSize = effectiveArrowSize(source);
+      controls.strokeWidth.value = strokeWidth;
+      controls.strokeWidthValue.value = formatNumber(strokeWidth);
+      controls.strokeColor.value = source.stroke;
+      controls.dashStyle.value = source.dash || "solid";
+      controls.arrowEnd.checked = source.arrowEnd !== false;
+      controls.arrowSize.value = arrowSize;
+      controls.arrowSizeValue.value = formatNumber(arrowSize);
+      controls.eraseFill.checked = source.eraseFill === true;
+      controls.fontSize.value = source.fontSize || state.defaults.fontSize;
+      controls.textContent.value = source.text || state.defaults.text;
+    }
+
+    function selectObject(id) {
+      state.selectedId = id;
+      setTool("select");
+      render();
+    }
+
+    function setTool(tool) {
+      state.tool = tool;
+      document.querySelectorAll("[data-tool]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tool === tool);
+      });
+      stage.style.cursor = tool === "select" ? "default" : "crosshair";
+    }
+
+    function updateObjectField(label, value) {
+      const object = selectedObject();
+      if (!object || Number.isNaN(value)) return;
+      const bounds = objectBounds(object);
+
+      if (object.type === "box") {
+        if (label === "X") object.x = value;
+        if (label === "Y") object.y = value;
+        if (label === "W") object.w = Math.max(1, value);
+        if (label === "H") object.h = Math.max(1, value);
+      } else if (object.type === "text") {
+        if (label === "X") object.x = value;
+        if (label === "Y") object.y = value + object.fontSize;
+      } else {
+        const dx = value - bounds.x;
+        const dy = value - bounds.y;
+        if (label === "X") {
+          object.x1 += dx;
+          object.x2 += dx;
+        }
+        if (label === "Y") {
+          object.y1 += dy;
+          object.y2 += dy;
+        }
+        if (label === "W") object.x2 = object.x1 + Math.max(1, value);
+        if (label === "H") object.y2 = object.y1 + Math.max(1, value);
+      }
+
+      commit();
+      render();
+    }
+
+    function readPairedNumber(rangeControl, numberControl) {
+      const min = Number(rangeControl.min);
+      const max = Number(rangeControl.max);
+      const raw = Number(numberControl.value || rangeControl.value);
+      const value = clamp(Number.isFinite(raw) ? raw : Number(rangeControl.value), min, max);
+      rangeControl.value = value;
+      numberControl.value = formatNumber(value);
+      return value;
+    }
+
+    function applyStyleChange(options = {}) {
+      const shouldCommit = options.commitChange !== false;
+      const object = selectedObject();
+      const next = {
+        strokeWidth: readPairedNumber(controls.strokeWidth, controls.strokeWidthValue),
+        stroke: controls.strokeColor.value,
+        dash: controls.dashStyle.value,
+        arrowEnd: controls.arrowEnd.checked,
+        arrowSize: readPairedNumber(controls.arrowSize, controls.arrowSizeValue),
+        eraseFill: controls.eraseFill.checked,
+        fontSize: Number(controls.fontSize.value),
+        text: controls.textContent.value
+      };
+
+      if (object) {
+        Object.assign(object, next);
+      } else {
+        Object.assign(state.defaults, next);
+      }
+      if (shouldCommit) {
+        commit();
+      } else {
+        saveActivePageState();
+      }
+      render();
+    }
+
+    function createObjectFromTool(point) {
+      const base = {
+        id: makeId(),
+        stroke: state.defaults.stroke,
+        strokeWidth: state.defaults.strokeWidth,
+        dash: state.defaults.dash,
+        arrowEnd: state.defaults.arrowEnd,
+        arrowSize: state.defaults.arrowSize,
+        eraseFill: state.defaults.eraseFill,
+        fontSize: state.defaults.fontSize,
+        text: state.defaults.text
+      };
+
+      if (state.tool === "box") {
+        return { ...base, type: "box", x: point.x, y: point.y, w: 1, h: 1 };
+      }
+      if (state.tool === "line" || state.tool === "wavy") {
+        return { ...base, type: "line", shape: state.tool, x1: point.x, y1: point.y, x2: point.x + 1, y2: point.y };
+      }
+      if (state.tool === "text") {
+        return { ...base, type: "text", x: point.x, y: point.y };
+      }
+      return null;
+    }
+
+    function updateGesture(point) {
+      const gesture = state.gesture;
+      if (!gesture) return;
+      const object = state.objects.find((candidate) => candidate.id === gesture.id);
+      if (!object) return;
+
+      if (gesture.mode === "draw") {
+        if (object.type === "box") {
+          object.w = point.x - object.x;
+          object.h = point.y - object.y;
+          normalizeRect(object);
+        } else if (object.type === "line") {
+          object.x2 = point.x;
+          object.y2 = point.y;
+        }
+        render();
+        return;
+      }
+
+      if (gesture.mode === "move") {
+        const dx = point.x - gesture.start.x;
+        const dy = point.y - gesture.start.y;
+        if (object.type === "box") {
+          object.x = gesture.original.x + dx;
+          object.y = gesture.original.y + dy;
+        } else if (object.type === "line") {
+          object.x1 = gesture.original.x1 + dx;
+          object.y1 = gesture.original.y1 + dy;
+          object.x2 = gesture.original.x2 + dx;
+          object.y2 = gesture.original.y2 + dy;
+        } else if (object.type === "text") {
+          object.x = gesture.original.x + dx;
+          object.y = gesture.original.y + dy;
+        }
+        render();
+        return;
+      }
+
+      if (gesture.mode === "resize") {
+        resizeObject(object, gesture, point);
+        render();
+      }
+    }
+
+    function resizeObject(object, gesture, point) {
+      if (object.type === "line") {
+        if (gesture.handle === "start") {
+          object.x1 = point.x;
+          object.y1 = point.y;
+        } else {
+          object.x2 = point.x;
+          object.y2 = point.y;
+        }
+        return;
+      }
+
+      if (object.type !== "box") return;
+      const original = gesture.original;
+      const right = original.x + original.w;
+      const bottom = original.y + original.h;
+      let x = original.x;
+      let y = original.y;
+      let w = original.w;
+      let h = original.h;
+
+      if (gesture.handle.includes("w")) {
+        x = point.x;
+        w = right - point.x;
+      }
+      if (gesture.handle.includes("e")) {
+        w = point.x - original.x;
+      }
+      if (gesture.handle.includes("n")) {
+        y = point.y;
+        h = bottom - point.y;
+      }
+      if (gesture.handle.includes("s")) {
+        h = point.y - original.y;
+      }
+
+      Object.assign(object, { x, y, w, h });
+      normalizeRect(object);
+    }
+
+    function finishGesture() {
+      if (!state.gesture) return;
+      const object = state.objects.find((candidate) => candidate.id === state.gesture.id);
+      if (object && object.type === "box") normalizeRect(object);
+
+      if (state.gesture.mode === "draw" && object) {
+        const bounds = objectBounds(object);
+        const tooSmall = bounds.width < 2 && bounds.height < 2;
+        if (tooSmall && object.type !== "text") {
+          state.objects = state.objects.filter((candidate) => candidate.id !== object.id);
+          state.selectedId = null;
+        }
+      }
+
+      state.gesture = null;
+      commit();
+      render();
+    }
+
+    function deleteSelected() {
+      if (!state.selectedId) return;
+      state.objects = state.objects.filter((object) => object.id !== state.selectedId);
+      state.selectedId = null;
+      commit();
+      render();
+    }
+
+    function parseSvgPage(text, name = "dorico-page") {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, "image/svg+xml");
+      const svg = doc.documentElement;
+      if (!svg || svg.tagName.toLowerCase() === "parsererror") {
+        throw new Error("That file was not a readable SVG.");
+      }
+
+      const viewBox = parseViewBox(svg);
+      return {
+        name: name.replace(/\.svg$/i, ""),
+        fileName: name,
+        viewBox,
+        svgContent: svg.innerHTML,
+        objects: [],
+        selectedId: null,
+        history: [[]],
+        historyIndex: 0
+      };
+    }
+
+    function loadSvgText(text, name = "dorico-page") {
+      try {
+        setPages([parseSvgPage(text, name)], 0);
+        setStatus(`Loaded ${name}.`);
+      } catch (error) {
+        setStatus(error.message || "That file was not a readable SVG.");
+      }
+    }
+
+    function setPages(pages, index = 0) {
+      state.pages = pages;
+      state.pageIndex = -1;
+      state.pageLoaded = pages.length > 0;
+      activatePage(index, false);
+    }
+
+    function activatePage(index, preserveCurrent = true) {
+      if (index < 0 || index >= state.pages.length) return;
+      if (preserveCurrent) saveActivePageState();
+      const page = state.pages[index];
+      state.pageIndex = index;
+      state.viewBox = page.viewBox;
+      stage.setAttribute("viewBox", `${page.viewBox.x} ${page.viewBox.y} ${page.viewBox.width} ${page.viewBox.height}`);
+      pageLayer.innerHTML = page.svgContent;
+      state.pageName = page.name;
+      state.pageLoaded = true;
+      state.objects = JSON.parse(JSON.stringify(page.objects || []));
+      state.selectedId = page.selectedId || null;
+      state.history = JSON.parse(JSON.stringify(page.history || [state.objects]));
+      state.historyIndex = Number.isInteger(page.historyIndex) ? page.historyIndex : state.history.length - 1;
+      render();
+      setStatus(`Page ${index + 1} of ${state.pages.length}: ${page.name}`);
+    }
+
+    function parseViewBox(svg) {
+      const box = svg.getAttribute("viewBox");
+      if (box) {
+        const parts = box.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts.every((part) => !Number.isNaN(part))) {
+          return { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
+        }
+      }
+      const width = parseFloat(svg.getAttribute("width")) || 850;
+      const height = parseFloat(svg.getAttribute("height")) || 1100;
+      return { x: 0, y: 0, width, height };
+    }
+
+    function loadDemo() {
+      const demo = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100">
+          <rect x="0" y="0" width="850" height="1100" fill="#fff"/>
+          <text x="80" y="82" font-family="Georgia, serif" font-size="24" fill="#202124">Demo Dorico Page</text>
+          <text x="80" y="112" font-family="Georgia, serif" font-size="13" fill="#666d75">Use this only to try the overlay controls.</text>
+          ${staff(120, 210, 610)}
+          ${staff(120, 380, 610)}
+          ${staff(120, 550, 610)}
+          <text x="62" y="226" font-family="Georgia, serif" font-size="16" fill="#202124">Fl.</text>
+          <text x="58" y="396" font-family="Georgia, serif" font-size="16" fill="#202124">Vln.</text>
+          <text x="58" y="566" font-family="Georgia, serif" font-size="16" fill="#202124">Vlc.</text>
+          <g fill="#202124">
+            <ellipse cx="230" cy="226" rx="7.5" ry="5" transform="rotate(-16 230 226)"/>
+            <line x1="237" y1="224" x2="237" y2="178" stroke="#202124" stroke-width="1.8"/>
+            <ellipse cx="258" cy="218" rx="7.5" ry="5" transform="rotate(-16 258 218)"/>
+            <line x1="265" y1="216" x2="265" y2="174" stroke="#202124" stroke-width="1.8"/>
+            <ellipse cx="286" cy="232" rx="7.5" ry="5" transform="rotate(-16 286 232)"/>
+            <line x1="293" y1="230" x2="293" y2="184" stroke="#202124" stroke-width="1.8"/>
+          </g>
+          <path d="M 237 178 C 247 169, 279 169, 293 184" fill="none" stroke="#202124" stroke-width="2"/>
+          <text x="176" y="185" font-family="Georgia, serif" font-size="13" fill="#202124">flutter</text>
+          <g fill="#202124">
+            <ellipse cx="234" cy="392" rx="7.5" ry="5" transform="rotate(-16 234 392)"/>
+            <line x1="241" y1="390" x2="241" y2="346" stroke="#202124" stroke-width="1.8"/>
+            <ellipse cx="265" cy="384" rx="7.5" ry="5" transform="rotate(-16 265 384)"/>
+            <line x1="272" y1="382" x2="272" y2="340" stroke="#202124" stroke-width="1.8"/>
+          </g>
+          <g fill="#202124">
+            <ellipse cx="230" cy="574" rx="7.5" ry="5" transform="rotate(-16 230 574)"/>
+            <line x1="237" y1="572" x2="237" y2="526" stroke="#202124" stroke-width="1.8"/>
+            <ellipse cx="274" cy="566" rx="7.5" ry="5" transform="rotate(-16 274 566)"/>
+            <line x1="281" y1="564" x2="281" y2="518" stroke="#202124" stroke-width="1.8"/>
+          </g>
+        </svg>`;
+      loadSvgText(demo, "demo.svg");
+      state.objects = [
+        {
+          id: makeId(),
+          type: "box",
+          x: 196,
+          y: 172,
+          w: 132,
+          h: 82,
+          stroke: "#111111",
+          strokeWidth: 1.4,
+          dash: "solid",
+          arrowEnd: true,
+          arrowSize: 9,
+          eraseFill: false,
+          fontSize: 12,
+          text: "repeat freely"
+        },
+        {
+          id: makeId(),
+          type: "line",
+          shape: "wavy",
+          x1: 328,
+          y1: 213,
+          x2: 526,
+          y2: 213,
+          stroke: "#111111",
+          strokeWidth: 1.4,
+          dash: "solid",
+          arrowEnd: true,
+          arrowSize: 9,
+          eraseFill: false,
+          fontSize: 12,
+          text: ""
+        }
+      ];
+      state.selectedId = state.objects[0].id;
+      commit();
+      render();
+      setStatus("Demo loaded.");
+    }
+
+    function staff(x, y, width) {
+      return Array.from({ length: 5 }, (_, index) => {
+        const yy = y + index * 10;
+        return `<line x1="${x}" y1="${yy}" x2="${x + width}" y2="${yy}" stroke="#202124" stroke-width="1"/>`;
+      }).join("");
+    }
+
+    function exportSvg() {
+      const page = currentPage();
+      if (!page) return;
+      saveActivePageState();
+      const source = buildExportSvg(page);
+      download(`${page.name || "dorico-page"}-aleatoric.svg`, source, "image/svg+xml");
+      setStatus(`Exported ${page.name}.`);
+    }
+
+    function exportAllSvgs() {
+      if (!state.pages.length) return;
+      saveActivePageState();
+      state.pages.forEach((page, index) => {
+        window.setTimeout(() => {
+          download(`${page.name || `page-${index + 1}`}-aleatoric.svg`, buildExportSvg(page), "image/svg+xml");
+        }, index * 120);
+      });
+      setStatus(`Exporting ${state.pages.length} SVG pages.`);
+    }
+
+    function printPdf() {
+      if (!state.pages.length) return;
+      saveActivePageState();
+      printRoot.innerHTML = "";
+      state.pages.forEach((page) => {
+        const printPage = document.createElement("section");
+        printPage.className = "print-page";
+        printPage.appendChild(buildExportSvgElement(page));
+        printRoot.appendChild(printPage);
+      });
+      document.body.classList.add("printing");
+      setStatus(`Preparing ${state.pages.length} page${state.pages.length === 1 ? "" : "s"} for PDF.`);
+      window.setTimeout(() => window.print(), 100);
+    }
+
+    function cleanupPrint() {
+      document.body.classList.remove("printing");
+      printRoot.innerHTML = "";
+      setStatus("PDF print view closed.");
+    }
+
+    function buildExportSvgElement(page) {
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("xmlns", NS);
+      svg.setAttribute("viewBox", `${page.viewBox.x} ${page.viewBox.y} ${page.viewBox.width} ${page.viewBox.height}`);
+      svg.setAttribute("width", page.viewBox.width);
+      svg.setAttribute("height", page.viewBox.height);
+
+      const baseLayer = document.createElementNS(NS, "g");
+      baseLayer.setAttribute("id", "pageLayer");
+      baseLayer.innerHTML = page.svgContent;
+      svg.appendChild(baseLayer);
+
+      const overlayLayer = document.createElementNS(NS, "g");
+      overlayLayer.setAttribute("id", "overlay");
+      (page.objects || []).forEach((object) => overlayLayer.appendChild(createOverlayElement(object, true)));
+      svg.appendChild(overlayLayer);
+      return svg;
+    }
+
+    function buildExportSvg(page) {
+      const svg = buildExportSvgElement(page);
+      return new XMLSerializer().serializeToString(svg);
+    }
+
+    function saveOverlay() {
+      saveActivePageState();
+      const payload = {
+        app: "aleatoric-overlay-editor",
+        version: 2,
+        pageName: state.pageName,
+        viewBox: state.viewBox,
+        objects: state.objects,
+        pages: state.pages.map((page) => ({
+          name: page.name,
+          fileName: page.fileName,
+          viewBox: page.viewBox,
+          objects: page.objects || []
+        }))
+      };
+      download(`${state.pageName || "dorico-page"}-overlay.json`, JSON.stringify(payload, null, 2), "application/json");
+      setStatus("Saved overlay JSON.");
+    }
+
+    function download(filename, text, type) {
+      const blob = new Blob([text], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.querySelectorAll("[data-tool]").forEach((button) => {
+      button.addEventListener("click", () => setTool(button.dataset.tool));
+    });
+
+    document.getElementById("deleteBtn").addEventListener("click", deleteSelected);
+    document.getElementById("undoBtn").addEventListener("click", () => restoreHistory(state.historyIndex - 1));
+    document.getElementById("redoBtn").addEventListener("click", () => restoreHistory(state.historyIndex + 1));
+    document.getElementById("demoBtn").addEventListener("click", loadDemo);
+    document.getElementById("saveOverlayBtn").addEventListener("click", saveOverlay);
+    document.getElementById("exportSvgBtn").addEventListener("click", exportSvg);
+    document.getElementById("exportAllBtn").addEventListener("click", exportAllSvgs);
+    document.getElementById("printPdfBtn").addEventListener("click", printPdf);
+    document.getElementById("prevPageBtn").addEventListener("click", () => activatePage(state.pageIndex - 1));
+    document.getElementById("nextPageBtn").addEventListener("click", () => activatePage(state.pageIndex + 1));
+    pageSelect.addEventListener("change", () => activatePage(Number(pageSelect.value)));
+    window.addEventListener("afterprint", cleanupPrint);
+
+    function bindNumberPair(rangeControl, numberControl) {
+      rangeControl.addEventListener("input", () => {
+        numberControl.value = formatNumber(Number(rangeControl.value));
+        applyStyleChange({ commitChange: false });
+      });
+      rangeControl.addEventListener("change", applyStyleChange);
+      numberControl.addEventListener("change", () => {
+        readPairedNumber(rangeControl, numberControl);
+        applyStyleChange();
+      });
+    }
+
+    bindNumberPair(controls.strokeWidth, controls.strokeWidthValue);
+    bindNumberPair(controls.arrowSize, controls.arrowSizeValue);
+
+    [
+      controls.strokeColor,
+      controls.dashStyle,
+      controls.arrowEnd,
+      controls.eraseFill,
+      controls.fontSize,
+      controls.textContent
+    ].forEach((control) => {
+      control.addEventListener("change", applyStyleChange);
+    });
+    controls.textContent.addEventListener("input", () => {
+      const object = selectedObject();
+      if (object && object.type === "text") {
+        object.text = controls.textContent.value;
+        render();
+      } else {
+        state.defaults.text = controls.textContent.value;
+      }
+    });
+    controls.zoomRange.addEventListener("input", () => {
+      canvasShell.style.width = `${Number(controls.zoomRange.value)}%`;
+    });
+
+    document.getElementById("svgInput").addEventListener("change", async (event) => {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const pages = [];
+      for (const file of files) {
+        try {
+          pages.push(parseSvgPage(await file.text(), file.name));
+        } catch (error) {
+          setStatus(`${file.name} was not a readable SVG.`);
+        }
+      }
+      if (pages.length) {
+        pages.sort((a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: "base" }));
+        setPages(pages, 0);
+        setStatus(`Loaded ${pages.length} SVG page${pages.length === 1 ? "" : "s"}.`);
+      }
+      event.target.value = "";
+    });
+
+    document.getElementById("overlayInput").addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const payload = JSON.parse(await file.text());
+        if (Array.isArray(payload.pages)) {
+          saveActivePageState();
+          payload.pages.forEach((savedPage, index) => {
+            const page = state.pages.find((candidate) => candidate.name === savedPage.name) || state.pages[index];
+            if (page) page.objects = savedPage.objects || [];
+          });
+          activatePage(Math.max(0, state.pageIndex), false);
+        } else {
+          if (!Array.isArray(payload.objects)) throw new Error("Missing objects");
+          state.objects = payload.objects;
+          state.selectedId = state.objects[0]?.id || null;
+        }
+        state.history = [];
+        state.historyIndex = -1;
+        commit();
+        render();
+        setStatus(`Loaded overlay ${file.name}.`);
+      } catch (error) {
+        setStatus("That overlay JSON could not be loaded.");
+      }
+      event.target.value = "";
+    });
+
+    stage.addEventListener("pointerdown", (event) => {
+      const handle = event.target.dataset.handle;
+      const handleId = event.target.dataset.id;
+      if (handle && handleId) {
+        const object = state.objects.find((candidate) => candidate.id === handleId);
+        if (!object) return;
+        selectObject(handleId);
+        state.gesture = {
+          mode: "resize",
+          handle,
+          id: handleId,
+          start: getPoint(event),
+          original: JSON.parse(JSON.stringify(object))
+        };
+        stage.setPointerCapture(event.pointerId);
+        return;
+      }
+
+      if (state.tool === "select") {
+        if (event.target === stage || event.target === pageLayer || event.target.closest("#pageLayer")) {
+          state.selectedId = null;
+          render();
+        }
+        return;
+      }
+
+      const point = getPoint(event);
+      const object = createObjectFromTool(point);
+      if (!object) return;
+      state.objects.push(object);
+      state.selectedId = object.id;
+      if (object.type === "text") {
+        commit();
+        render();
+        setTool("select");
+        return;
+      }
+      state.gesture = { mode: "draw", id: object.id, start: point };
+      stage.setPointerCapture(event.pointerId);
+      render();
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (!state.gesture) return;
+      updateGesture(getPoint(event));
+    });
+
+    stage.addEventListener("pointerup", finishGesture);
+    stage.addEventListener("pointercancel", finishGesture);
+
+    window.addEventListener("keydown", (event) => {
+      const editingText = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+      if (editingText) return;
+      if (event.key === "Delete" || event.key === "Backspace") {
+        deleteSelected();
+      }
+      if (event.key === "Escape") {
+        state.selectedId = null;
+        setTool("select");
+        render();
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+        event.preventDefault();
+        restoreHistory(state.historyIndex - 1);
+      }
+      if ((event.metaKey || event.ctrlKey) && (event.key.toLowerCase() === "y" || (event.shiftKey && event.key.toLowerCase() === "z"))) {
+        event.preventDefault();
+        restoreHistory(state.historyIndex + 1);
+      }
+    });
+
+    commit();
+    render();
+  </script>
+</body>
+</html>
