@@ -259,7 +259,7 @@
       box-shadow: 0 8px 18px rgba(15, 23, 42, 0.18);
       color: var(--ink);
       font-family: "Bravura Text", Academico, "Times New Roman", serif;
-      line-height: 1.25;
+      line-height: 1.45;
       padding: 5px 7px;
       resize: both;
       white-space: pre-wrap;
@@ -554,6 +554,13 @@
             <span>Size</span>
             <input id="fontSize" type="range" min="6" max="36" step="1" value="12">
           </label>
+          <label class="control">
+            <span>Line spacing</span>
+            <div class="range-with-number">
+              <input id="textLineHeight" type="range" min="1" max="2.2" step="0.05" value="1.45">
+              <input id="textLineHeightValue" type="number" min="1" max="2.2" step="0.05" value="1.45" aria-label="Line spacing value">
+            </div>
+          </label>
         </section>
 
         <section class="section">
@@ -637,6 +644,8 @@
       eraseFill: document.getElementById("eraseFill"),
       textContent: document.getElementById("textContent"),
       fontSize: document.getElementById("fontSize"),
+      textLineHeight: document.getElementById("textLineHeight"),
+      textLineHeightValue: document.getElementById("textLineHeightValue"),
       zoomRange: document.getElementById("zoomRange")
     };
 
@@ -659,6 +668,7 @@
         arrowSize: 9,
         eraseFill: false,
         fontSize: 12,
+        lineHeight: 1.45,
         text: "repeat freely"
       },
       history: [],
@@ -1052,7 +1062,7 @@
     }
 
     function textLineHeight(object) {
-      return Number(object.lineHeight || 1.25);
+      return Number(object.lineHeight || state.defaults.lineHeight || 1.45);
     }
 
     function naturalTextSize(object) {
@@ -1072,7 +1082,7 @@
         object.y = Number(object.y || 0) - Number(object.fontSize || state.defaults.fontSize);
         object.w = Number(object.w || natural.width);
         object.h = Number(object.h || natural.height);
-        object.lineHeight = Number(object.lineHeight || 1.25);
+        object.lineHeight = Number(object.lineHeight || state.defaults.lineHeight || 1.45);
         object.textBox = true;
       } else {
         const natural = naturalTextSize(object);
@@ -1418,6 +1428,8 @@
       controls.arrowSizeValue.value = formatNumber(arrowSize);
       controls.eraseFill.checked = source.eraseFill === true;
       controls.fontSize.value = source.fontSize || state.defaults.fontSize;
+      controls.textLineHeight.value = textLineHeight(source);
+      controls.textLineHeightValue.value = formatControlNumber(textLineHeight(source), controls.textLineHeight);
       controls.textContent.value = source.text || state.defaults.text;
       if (!textEditor.hidden && object?.id === state.editingTextId) positionTextEditor(object);
     }
@@ -1478,6 +1490,7 @@
       ensureTextBox(object);
       object.text = textEditor.value;
       syncTextEditorBoxToObject();
+      object.h = Math.max(object.h, naturalTextSize(object).height);
       controls.textContent.value = object.text;
       state.defaults.text = object.text;
       if (shouldRender) {
@@ -1543,13 +1556,19 @@
       render();
     }
 
+    function formatControlNumber(value, control) {
+      const step = String(control.step || "");
+      const decimals = step.includes(".") ? step.split(".")[1].length : 1;
+      return Number(value).toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
     function readPairedNumber(rangeControl, numberControl) {
       const min = Number(rangeControl.min);
       const max = Number(rangeControl.max);
       const raw = Number(numberControl.value || rangeControl.value);
       const value = clamp(Number.isFinite(raw) ? raw : Number(rangeControl.value), min, max);
       rangeControl.value = value;
-      numberControl.value = formatNumber(value);
+      numberControl.value = formatControlNumber(value, rangeControl);
       return value;
     }
 
@@ -1565,11 +1584,18 @@
         arrowSize: readPairedNumber(controls.arrowSize, controls.arrowSizeValue),
         eraseFill: controls.eraseFill.checked,
         fontSize: Number(controls.fontSize.value),
+        lineHeight: readPairedNumber(controls.textLineHeight, controls.textLineHeightValue),
         text: controls.textContent.value
       };
 
       if (selected.length) {
-        selected.forEach((item) => Object.assign(item, next));
+        selected.forEach((item) => {
+          Object.assign(item, next);
+          if (item.type === "text") {
+            ensureTextBox(item);
+            item.h = Math.max(item.h, naturalTextSize(item).height);
+          }
+        });
       } else {
         Object.assign(state.defaults, next);
       }
@@ -1591,6 +1617,7 @@
         arrowSize: state.defaults.arrowSize,
         eraseFill: state.defaults.eraseFill,
         fontSize: state.defaults.fontSize,
+        lineHeight: state.defaults.lineHeight,
         text: state.defaults.text
       };
 
@@ -1608,7 +1635,7 @@
           y: point.y,
           w: 170,
           h: Math.max(44, state.defaults.fontSize * 3.2),
-          lineHeight: 1.25,
+          lineHeight: state.defaults.lineHeight || 1.45,
           textBox: true
         };
       }
@@ -2075,10 +2102,14 @@
 
     function bindNumberPair(rangeControl, numberControl) {
       rangeControl.addEventListener("input", () => {
-        numberControl.value = formatNumber(Number(rangeControl.value));
+        numberControl.value = formatControlNumber(Number(rangeControl.value), rangeControl);
         applyStyleChange({ commitChange: false });
       });
       rangeControl.addEventListener("change", applyStyleChange);
+      numberControl.addEventListener("input", () => {
+        readPairedNumber(rangeControl, numberControl);
+        applyStyleChange({ commitChange: false });
+      });
       numberControl.addEventListener("change", () => {
         readPairedNumber(rangeControl, numberControl);
         applyStyleChange();
@@ -2087,6 +2118,7 @@
 
     bindNumberPair(controls.strokeWidth, controls.strokeWidthValue);
     bindNumberPair(controls.arrowSize, controls.arrowSizeValue);
+    bindNumberPair(controls.textLineHeight, controls.textLineHeightValue);
 
     [
       controls.strokeColor,
